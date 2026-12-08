@@ -109,7 +109,7 @@ func _build_status(level_def: Dictionary) -> void:
 	limit_label = UiTheme.label("限时 %.1fs" % float(level_def.get("time_limit", 0.0)), 14, UiTheme.MUTED)
 	top_row.add_child(limit_label)
 
-	hits_label = UiTheme.label("躯干受击 0 次", 14, UiTheme.MUTED)
+	hits_label = UiTheme.label("假人受击 0 次", 14, UiTheme.MUTED)
 	vbox.add_child(hits_label)
 
 	var separator := HSeparator.new()
@@ -254,7 +254,7 @@ func update_status(judge: ComplianceJudge, elapsed: float, hits: int) -> void:
 	if limit > 0.0:
 		timer_label.add_theme_color_override("font_color", UiTheme.ACCENT if elapsed > limit else UiTheme.TEXT)
 	if hits > 0:
-		hits_label.text = "躯干受击 %d 次" % hits
+		hits_label.text = "假人受击 %d 次" % hits
 	var rows := judge.status_rows()
 	for i in condition_labels.size():
 		if i >= rows.size():

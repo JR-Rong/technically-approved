@@ -11,11 +11,12 @@
 | 交互 | 鼠标点击放置 / 右键删除 / R 旋转 / L 切换 / C 清空 / Space 交付 / H 隐藏 HUD |
 | 零件 | 木箱/木板、自由轮、电机、窜天猴（0~3s 延时）、弹簧拳套（延时+连击+冲量参数）、尖叫鸡/西瓜、Ragdoll 假人 |
 | 物理 | 全部 `LockedRigidBody3D` 锁轴；`Generic6DOFJoint3D` 焊接；加速度/位移阈值断裂；假人四肢可断 |
-| 判定 | ZoneTrigger、PeakValueCheck、HitCounter、PartCheck、TimeWindow 全部接入 |
+| 判定 | ZoneTrigger、PeakValueCheck、HitCounter、PartCheck、TimeWindow 全部接入；受击只统计假人真实碰撞（头/躯干/四肢），不含拳套挥击 |
+| 躺平保护 | 假人静止 1.2s 仍不达标 → 自动回到建造阶段并保留蓝图，避免干等超时 |
 | 结算 | 验收单：逐条打勾、血红【勉强合规】印章、讽刺评语、尾款、重试/下一关/菜单 |
 | 关卡 | 关卡 1《早八生死时速》、关卡 2《纯手工深层 SPA》，均含参考解 |
 | 蓝图 | 版本化 JSON，<1KB，本地存档/读档 |
-| 验收 | Headless 套件 74 断言全绿（含两关参考解物理通关） |
+| 验收 | Headless 套件 78 断言全绿（含两关参考解物理通关 + 躺平重开） |
 
 ## 2. 目录与职责
 
@@ -62,9 +63,10 @@ tools/capture_screenshots.gd        # 截图自检
 - Headless 实测通关：**0.53s**。
 
 ### 关卡 2《纯手工深层 SPA》
-- 需求：5 秒内躯干累计受击 20 次。
-- 参考解：假人 (2,0) + 弹簧拳套 (1,1)（0.15s 连击、冲量 4，反复叩击）。
-- Headless 实测通关：**2.40s**。
+- 需求：5 秒内假人累计受击 20 次（仅统计真实碰撞，不含拳套挥击）。
+- 参考解：假人 (2,0) + 左右各一台弹簧拳套 (0,0)/(5,0) 相对夹击（0.3s 间隔、120 冲量、相位错开 0.15s）。
+- Headless 实测通关：**0.77s**（夹击瞬间产生大量真实接触，属于"暴力达标"式恶意合规）。
+- 若假人躺平不再产生接触，1.2s 后自动重开本关并保留蓝图。
 
 > 参考解同时作为回归测试用例；物理参数（冲量、质量、阈值）调整后必须重跑 `tests/test_runner.tscn`。
 
@@ -84,7 +86,7 @@ GODOT="/path/to/Godot.app/Contents/MacOS/Godot"
 - 交付实例化（假人、刚体、焊接关节）；
 - 两关参考解完整物理通关。
 
-当前结果：`checks=74 failures=0 / ALL TESTS PASSED`。
+当前结果：`checks=78 failures=0 / ALL TESTS PASSED`。
 
 ## 6. 已知限制
 

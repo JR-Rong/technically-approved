@@ -17,6 +17,7 @@ func _ready() -> void:
 	_test_level_defs()
 	await _test_delivery_smoke()
 	await _test_reference_solutions()
+	await _test_auto_restart()
 	_report()
 
 
@@ -183,6 +184,29 @@ func _test_delivery_smoke() -> void:
 	await get_tree().process_frame
 
 
+func _test_auto_restart() -> void:
+	# 只有假人、没有任何发力件：交付后假人躺平，应自动回到建造阶段且蓝图保留。
+	var level := _spawn_level(1)
+	await get_tree().process_frame
+	await get_tree().physics_frame
+	level.debug_apply_placements([
+		{"x": 2, "y": 0, "id": "ragdoll_dummy", "r": 0, "p": {}},
+	])
+	level.debug_deliver()
+	var frames := 0
+	while frames < 360 and GameManager.phase != GameState.Phase.BUILD:
+		await get_tree().physics_frame
+		frames += 1
+	print("[auto-restart] frames=%d phase=%d" % [frames, GameManager.phase])
+	check(GameManager.phase == GameState.Phase.BUILD, "auto-restart: back to build after dummy settles")
+	check(level.get_dummy() == null, "auto-restart: contraption cleared")
+	check(level.get_workbench().grid.parts.size() == 1, "auto-restart: blueprint kept")
+	level.queue_free()
+	GameManager.reset_run()
+	await get_tree().process_frame
+	await get_tree().process_frame
+
+
 func _test_reference_solutions() -> void:
 	for level_index in LevelDefinitions.count():
 		var level_def := LevelDefinitions.get_level(level_index)
@@ -205,7 +229,7 @@ func _test_reference_solutions() -> void:
 					torso_pos = live_dummy.get_torso().global_position
 					for body in live_dummy.get_core_bodies():
 						hit_total += body.hit_count
-				print("    t=%.2f torso=%s hits=%d punch=%d" % [float(frames) / 60.0, torso_pos, hit_total, int(level.get_punch_hits())])
+				print("    t=%.2f torso=%s hits=%d" % [float(frames) / 60.0, torso_pos, hit_total])
 
 		var result: Dictionary = GameManager.last_result
 		var elapsed := float(result.get("elapsed", -1.0))

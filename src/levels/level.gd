@@ -23,7 +23,10 @@ var hovered_cell: Vector2i = Vector2i(-1, -1)
 var _zone_ids: Dictionary = {}
 var _used_part_ids: Array = []
 var _finished: bool = false
-var _punch_hits: int = 0
+var _settle_time: float = 0.0
+
+const SETTLE_SPEED := 0.35
+const SETTLE_SECONDS := 1.2
 
 
 func _ready() -> void:
@@ -435,7 +438,6 @@ func _on_deliver() -> void:
 
 	elapsed = 0.0
 	_finished = false
-	_punch_hits = 0
 	GameManager.begin_simulation()
 	hud.toast("已交付！双手离开键盘，看物理表演。")
 
@@ -460,8 +462,6 @@ func _build_contraption() -> void:
 			node.on_delivered()
 		if node is RagdollDummy:
 			dummy = node
-		if node is SpringPunchPart:
-			node.punch_landed.connect(_on_punch_landed)
 
 	for pair in workbench.grid.get_weld_pairs():
 		var node_a: Node3D = bodies.get(pair[0], null)
@@ -496,11 +496,10 @@ func _physics_process(delta: float) -> void:
 	var hits := 0
 	var peak := 0.0
 	if is_instance_valid(dummy):
-		for body in dummy.get_core_bodies():
+		for body in dummy.get_all_bodies():
 			hits += body.hit_count
 			peak = maxf(peak, body.peak_linear_speed)
 
-	hits += _punch_hits
 	judge.update(delta, elapsed, {
 		"zone_inside": not _zone_ids.is_empty(),
 		"hits": hits,
@@ -510,8 +509,40 @@ func _physics_process(delta: float) -> void:
 
 	if judge.all_met():
 		_finish(true)
-	elif elapsed >= float(level_def.get("fail_after", 8.0)):
+		return
+	if elapsed >= float(level_def.get("fail_after", 8.0)):
 		_finish(false)
+		return
+
+	# 躺平保护：假人已静止、指标还没凑够 → 直接重开本关（保留蓝图）
+	if elapsed > 1.0:
+		var max_speed := 0.0
+		if is_instance_valid(dummy):
+			for body in dummy.get_all_bodies():
+				max_speed = maxf(max_speed, body.linear_velocity.length())
+		if max_speed < SETTLE_SPEED:
+			_settle_time += delta
+		else:
+			_settle_time = 0.0
+		if _settle_time >= SETTLE_SECONDS:
+			_restart_to_build()
+
+
+func _restart_to_build() -> void:
+	if is_instance_valid(contraption_root):
+		contraption_root.queue_free()
+	contraption_root = null
+	bodies.clear()
+	dummy = null
+	judge = null
+	elapsed = 0.0
+	_settle_time = 0.0
+	_finished = false
+	_zone_ids.clear()
+	workbench.set_previews_visible(true)
+	workbench.refresh_previews()
+	GameManager.reset_run()
+	hud.toast("假人已躺平，凑不满硬指标，重新开始本关（蓝图保留）。")
 
 
 func _finish(passed: bool) -> void:
@@ -528,14 +559,6 @@ func _finish(passed: bool) -> void:
 	}
 	GameManager.finish_run(result)
 	hud.show_verdict(result)
-
-
-func _on_punch_landed() -> void:
-	_punch_hits += 1
-
-
-func get_punch_hits() -> int:
-	return _punch_hits
 
 
 func _on_zone_entered(body: Node) -> void:

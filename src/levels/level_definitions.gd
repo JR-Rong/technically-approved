@@ -44,11 +44,12 @@ const LEVELS := [
 		"goal": {},
 		"conditions": [
 			{"type": "time_window", "limit": 5.0, "label": "5.0 秒内完成理疗"},
-			{"type": "hit_counter", "count": 20, "limit": 5.0, "label": "躯干累计受击 20 次"},
+			{"type": "hit_counter", "count": 20, "limit": 5.0, "label": "假人累计受击 20 次"},
 		],
 		"reference_solution": [
 			{"x": 2, "y": 0, "id": "ragdoll_dummy", "r": 0, "p": {}},
-			{"x": 1, "y": 1, "id": "spring_punch", "r": 0, "p": {"delay": 0.0, "interval": 0.15, "impulse": 4.0}},
+			{"x": 0, "y": 0, "id": "spring_punch", "r": 0, "p": {"delay": 0.0, "interval": 0.3, "impulse": 120.0}},
+			{"x": 5, "y": 0, "id": "spring_punch", "r": 2, "p": {"delay": 0.15, "interval": 0.3, "impulse": 120.0}},
 		],
 	},
 ]
