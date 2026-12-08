@@ -15,6 +15,7 @@ func _ready() -> void:
 	_test_checkers()
 	_test_judge()
 	_test_level_defs()
+	await _test_weld_holds()
 	await _test_delivery_smoke()
 	await _test_reference_solutions()
 	await _test_auto_restart()
@@ -161,6 +162,46 @@ func _spawn_level(index: int) -> Node:
 	var level := level_scene.instantiate()
 	add_child(level)
 	return level
+
+
+func _test_weld_holds() -> void:
+	var root := Node3D.new()
+	add_child(root)
+	var a := LockedRigidBody3D.new()
+	a.mass = 10.0
+	a.position = Vector3(0.0, 0.0, 0.0)
+	var a_shape := BoxShape3D.new()
+	a_shape.size = Vector3(0.8, 0.8, 0.5)
+	var a_col := CollisionShape3D.new()
+	a_col.shape = a_shape
+	a.add_child(a_col)
+	root.add_child(a)
+
+	var b := LockedRigidBody3D.new()
+	b.mass = 10.0
+	b.position = Vector3(1.0, 0.0, 0.0)
+	var b_shape := BoxShape3D.new()
+	b_shape.size = Vector3(0.8, 0.8, 0.5)
+	var b_col := CollisionShape3D.new()
+	b_col.shape = b_shape
+	b.add_child(b_col)
+	root.add_child(b)
+
+	var joint := BreakableWeldJoint3D.new()
+	root.add_child(joint)
+	joint.configure(a, b)
+	joint.global_position = Vector3(0.5, 0.0, 0.0)
+	await get_tree().physics_frame
+
+	a.apply_central_impulse(Vector3(0.0, 300.0, 0.0))
+	for i in 30:
+		await get_tree().physics_frame
+	var distance := a.global_position.distance_to(b.global_position)
+	print("[weld-test] distance=%.2f broken=%s" % [distance, joint.is_broken])
+	check(distance < 2.0, "weld: holds two bodies together after impulse")
+	check(not joint.is_broken, "weld: does not break at 30 m/s impulse")
+	root.queue_free()
+	await get_tree().process_frame
 
 
 func _test_delivery_smoke() -> void:

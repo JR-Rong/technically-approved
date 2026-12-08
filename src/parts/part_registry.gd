@@ -20,6 +20,7 @@ static var DEFS := {
 		"size": Vector2i(1, 1),
 		"mass": 8.0,
 		"color": Color(0.78, 0.57, 0.32),
+		"axis": Vector3.RIGHT,
 	},
 	&"free_wheel": {
 		"name": "自由轮",
@@ -28,6 +29,7 @@ static var DEFS := {
 		"size": Vector2i(1, 1),
 		"mass": 3.0,
 		"color": Color(0.2, 0.22, 0.26),
+		"axis": Vector3.RIGHT,
 	},
 	&"motor": {
 		"name": "电机",
@@ -36,14 +38,16 @@ static var DEFS := {
 		"size": Vector2i(1, 1),
 		"mass": 6.0,
 		"color": Color(0.85, 0.35, 0.25),
+		"axis": Vector3.RIGHT,
 	},
 	&"rocket": {
 		"name": "窜天猴",
 		"hotkey": "4",
 		"hint": "0~3s 延时点火，向右喷（R 可改向）",
 		"size": Vector2i(1, 1),
-		"mass": 2.0,
+		"mass": 8.0,
 		"color": Color(0.95, 0.45, 0.15),
+		"axis": Vector3.UP,
 	},
 	&"spring_punch": {
 		"name": "弹簧拳套",
@@ -52,6 +56,7 @@ static var DEFS := {
 		"size": Vector2i(1, 1),
 		"mass": 5.0,
 		"color": Color(0.9, 0.2, 0.25),
+		"axis": Vector3.RIGHT,
 	},
 	&"screaming_prop": {
 		"name": "尖叫鸡 / 西瓜",
@@ -60,6 +65,7 @@ static var DEFS := {
 		"size": Vector2i(1, 1),
 		"mass": 2.5,
 		"color": Color(0.95, 0.82, 0.2),
+		"axis": Vector3.RIGHT,
 	},
 	&"ragdoll_dummy": {
 		"name": "测试假人",
@@ -68,6 +74,7 @@ static var DEFS := {
 		"size": Vector2i(2, 3),
 		"mass": 80.0,
 		"color": Color(0.83, 0.72, 0.6),
+		"axis": Vector3.RIGHT,
 	},
 }
 
@@ -88,6 +95,11 @@ static func display_name(part_id: StringName) -> String:
 static func color_of(part_id: StringName) -> Color:
 	var def := get_def(part_id)
 	return def.get("color", Color.WHITE)
+
+
+static func action_axis(part_id: StringName) -> Vector3:
+	var def := get_def(part_id)
+	return def.get("axis", Vector3.RIGHT)
 
 
 static func get_size(part_id: StringName, params: Dictionary = {}) -> Vector2i:

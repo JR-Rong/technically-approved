@@ -6,15 +6,18 @@ extends PartBase
 var active: bool = false
 var delay: float = 1.0
 var burn_time: float = 1.6
-var thrust_force: float = 520.0
+var thrust_force: float = 760.0
 
 var _elapsed: float = 0.0
 var _thrust_dir: Vector3 = Vector3.UP
+var _ignited: bool = false
 
 
 func _build() -> void:
-	mass = 2.0
+	mass = 8.0
 	delay = clampf(float(params.get("delay", 1.0)), 0.0, 3.0)
+	thrust_force = float(params.get("thrust", thrust_force))
+	burn_time = maxf(0.2, float(params.get("burn", burn_time)))
 
 	var rocket_body := CylinderMesh.new()
 	rocket_body.top_radius = 0.1
@@ -61,4 +64,16 @@ func _physics_process(delta: float) -> void:
 		return
 	_elapsed += delta
 	if _elapsed >= delay and _elapsed <= delay + burn_time:
-		apply_central_force(_thrust_dir * thrust_force)
+		if not _ignited:
+			_ignited = true
+			Audio.play("rocket")
+		var bodies := PartBase.connected_bodies(self, self)
+		if bodies.is_empty():
+			bodies = [self]
+		var total_mass := 0.0
+		for body in bodies:
+			total_mass += body.mass
+		if total_mass <= 0.0:
+			total_mass = 1.0
+		for body in bodies:
+			body.apply_central_force(_thrust_dir * thrust_force * (body.mass / total_mass))

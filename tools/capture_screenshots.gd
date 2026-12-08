@@ -21,6 +21,8 @@ func _ready() -> void:
 		var level: Node = load("res://src/levels/level.tscn").instantiate()
 		add_child(level)
 		await get_tree().create_timer(0.5).timeout
+		level.get_workbench().show_highlight(Vector2i(3, 2), &"rocket", 1, {}, true)
+		await get_tree().create_timer(0.2).timeout
 		await _snap(OUT_DIR + "/level_%d_build.png" % index)
 		level.debug_apply_placements(LevelDefinitions.get_level(index).get("reference_solution", []))
 		await get_tree().create_timer(0.3).timeout

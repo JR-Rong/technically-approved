@@ -29,6 +29,29 @@ func facing_dir() -> Vector3:
 	return global_transform.basis.x.normalized()
 
 
+static func connected_bodies(from: Node, start: RigidBody3D) -> Array[RigidBody3D]:
+	## Walk weld joints to find the rigid sub-assembly that a punch/rocket actually pushes.
+	var result: Array[RigidBody3D] = [start]
+	if from.get_tree() == null:
+		return result
+	var frontier: Array[RigidBody3D] = [start]
+	while not frontier.is_empty():
+		var current: RigidBody3D = frontier.pop_back()
+		for node in from.get_tree().get_nodes_in_group("weld_joint"):
+			var joint := node as BreakableWeldJoint3D
+			if joint == null or joint.is_broken:
+				continue
+			var other: RigidBody3D = null
+			if joint.body_a == current:
+				other = joint.body_b
+			elif joint.body_b == current:
+				other = joint.body_a
+			if other != null and not result.has(other):
+				result.append(other)
+				frontier.append(other)
+	return result
+
+
 static func make_material(color: Color, emission_strength: float = 0.0) -> StandardMaterial3D:
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = color

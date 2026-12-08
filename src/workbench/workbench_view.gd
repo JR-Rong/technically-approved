@@ -5,7 +5,10 @@ extends Node3D
 var grid: WorkbenchGrid
 var preview_root: Node3D
 var highlight: MeshInstance3D
+var gizmo: Node3D
 var _highlight_material: StandardMaterial3D
+var _gizmo_material: StandardMaterial3D
+var _gizmo_body: Node3D
 
 
 func setup(width: int, height: int, cell_size: float = 1.0) -> void:
@@ -32,6 +35,48 @@ func setup(width: int, height: int, cell_size: float = 1.0) -> void:
 	highlight.position = Vector3(0.5, 0.5, 0.3)
 	highlight.visible = false
 	add_child(highlight)
+
+	_build_gizmo()
+
+
+func _build_gizmo() -> void:
+	gizmo = Node3D.new()
+	gizmo.name = "RotationGizmo"
+	add_child(gizmo)
+
+	_gizmo_material = StandardMaterial3D.new()
+	_gizmo_material.albedo_color = Color(1.0, 0.82, 0.25)
+	_gizmo_material.emission_enabled = true
+	_gizmo_material.emission = Color(1.0, 0.7, 0.15)
+	_gizmo_material.emission_energy_multiplier = 1.4
+	_gizmo_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+
+	_gizmo_body = Node3D.new()
+	gizmo.add_child(_gizmo_body)
+
+	var shaft := MeshInstance3D.new()
+	var shaft_mesh := CylinderMesh.new()
+	shaft_mesh.top_radius = 0.035
+	shaft_mesh.bottom_radius = 0.035
+	shaft_mesh.height = 0.7
+	shaft.mesh = shaft_mesh
+	shaft.rotation_degrees = Vector3(0.0, 0.0, -90.0)
+	shaft.position = Vector3(0.35, 0.0, 0.0)
+	shaft.material_override = _gizmo_material
+	_gizmo_body.add_child(shaft)
+
+	var head := MeshInstance3D.new()
+	var head_mesh := CylinderMesh.new()
+	head_mesh.top_radius = 0.0
+	head_mesh.bottom_radius = 0.1
+	head_mesh.height = 0.24
+	head.mesh = head_mesh
+	head.rotation_degrees = Vector3(0.0, 0.0, -90.0)
+	head.position = Vector3(0.82, 0.0, 0.0)
+	head.material_override = _gizmo_material
+	_gizmo_body.add_child(head)
+
+	gizmo.visible = false
 
 
 func _build_backdrop() -> void:
@@ -121,6 +166,30 @@ func show_highlight(anchor: Vector2i, part_id: StringName, rot: int, params: Dic
 	_highlight_material.albedo_color = Color(0.4, 1.0, 0.5, 0.28) if valid else Color(1.0, 0.3, 0.25, 0.35)
 	highlight.visible = true
 
+	gizmo.position = Vector3(center.x, center.y, 0.62)
+	gizmo.rotation.z = _axis_base_angle(part_id) + float(rot) * PI * 0.5
+	gizmo.visible = true
+
+
+func _axis_base_angle(part_id: StringName) -> float:
+	var axis := PartRegistry.action_axis(part_id)
+	if axis.is_equal_approx(Vector3.UP):
+		return PI * 0.5
+	if axis.is_equal_approx(Vector3.LEFT):
+		return PI
+	if axis.is_equal_approx(Vector3.DOWN):
+		return -PI * 0.5
+	return 0.0
+
+
+func pulse_gizmo() -> void:
+	if not gizmo.visible:
+		return
+	gizmo.scale = Vector3(1.25, 1.25, 1.25)
+	var tween := create_tween()
+	tween.tween_property(gizmo, "scale", Vector3.ONE, 0.16)
+
 
 func hide_highlight() -> void:
 	highlight.visible = false
+	gizmo.visible = false

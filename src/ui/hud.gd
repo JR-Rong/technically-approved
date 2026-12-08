@@ -19,6 +19,7 @@ var hits_label: Label
 var condition_labels: Array[Label] = []
 var part_buttons: Dictionary = {}
 var hint_label: Label
+var direction_label: Label
 var delay_slider: HSlider
 var delay_value_label: Label
 var toast_label: Label
@@ -177,6 +178,10 @@ func _build_palette(level_def: Dictionary) -> void:
 	flex.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	action_row.add_child(flex)
 
+	direction_label = UiTheme.label("朝向 →", 13, Color(1.0, 0.85, 0.4))
+	direction_label.custom_minimum_size = Vector2(150.0, 0.0)
+	action_row.add_child(direction_label)
+
 	var rotate_button := Button.new()
 	rotate_button.text = "旋转 (R)"
 	rotate_button.pressed.connect(func() -> void: rotate_requested.emit())
@@ -240,6 +245,11 @@ func select_part(part_id: StringName) -> void:
 
 func _on_delay_changed(value: float) -> void:
 	delay_value_label.text = "%.1fs" % value
+
+
+func set_direction(text: String) -> void:
+	if is_instance_valid(direction_label):
+		direction_label.text = text
 
 
 func get_delay_value() -> float:

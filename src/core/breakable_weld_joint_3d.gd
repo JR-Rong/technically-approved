@@ -1,13 +1,13 @@
 class_name BreakableWeldJoint3D
 extends Generic6DOFJoint3D
 ## Rigid weld between two adjacent grid parts.
-## Snaps when the local impact acceleration (impulse proxy) or positional drift
-## exceeds its threshold, releasing the classic "frame explodes, dummy flies on" moment.
+## Breaks only on a genuinely violent velocity jump (>= 30 m/s in one physics step)
+## or gross positional drift, so normal launches keep the contraption in one piece.
 
 signal joint_broken(body_a: Node, body_b: Node)
 
-@export var break_acceleration_threshold: float = 110.0
-@export var break_distance_threshold: float = 0.45
+@export var break_velocity_delta: float = 300.0
+@export var break_distance: float = 6.0
 
 var is_broken: bool = false
 var body_a: RigidBody3D
@@ -25,6 +25,7 @@ func configure(a: RigidBody3D, b: RigidBody3D) -> void:
 	node_a = get_path_to(a)
 	node_b = get_path_to(b)
 	_rest_distance = a.global_position.distance_to(b.global_position)
+	add_to_group("weld_joint")
 	_lock_all_axes()
 	_prev_vel_a = a.linear_velocity
 	_prev_vel_b = b.linear_velocity
@@ -47,20 +48,20 @@ func _lock_all_axes() -> void:
 		set_param_z(param, 0.0)
 
 
-func _physics_process(delta: float) -> void:
-	if is_broken or delta <= 0.0:
+func _physics_process(_delta: float) -> void:
+	if is_broken:
 		return
 	if not is_instance_valid(body_a) or not is_instance_valid(body_b):
 		return
 
-	var accel_a := (body_a.linear_velocity - _prev_vel_a).length() / delta
-	var accel_b := (body_b.linear_velocity - _prev_vel_b).length() / delta
+	var dv_a := (body_a.linear_velocity - _prev_vel_a).length()
+	var dv_b := (body_b.linear_velocity - _prev_vel_b).length()
 	var drift := absf(body_a.global_position.distance_to(body_b.global_position) - _rest_distance)
 
 	_prev_vel_a = body_a.linear_velocity
 	_prev_vel_b = body_b.linear_velocity
 
-	if maxf(accel_a, accel_b) > break_acceleration_threshold or drift > break_distance_threshold:
+	if maxf(dv_a, dv_b) > break_velocity_delta or drift > break_distance:
 		snap_joint()
 
 

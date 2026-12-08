@@ -83,8 +83,18 @@ func _do_punch() -> bool:
 			if target == null:
 				target = body
 	if target != null:
-		target.apply_central_impulse(_forward * punch_impulse)
+		var bodies := PartBase.connected_bodies(self, target)
+		if bodies.is_empty():
+			bodies = [target]
+		var total_mass := 0.0
+		for body in bodies:
+			total_mass += body.mass
+		if total_mass <= 0.0:
+			total_mass = 1.0
+		for body in bodies:
+			body.apply_central_impulse(_forward * punch_impulse * (body.mass / total_mass))
 		punch_landed.emit()
+		Audio.play("punch")
 	return target != null
 	if is_instance_valid(_piston):
 		_piston.position.x = 0.82
