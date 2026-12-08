@@ -27,6 +27,9 @@ var _used_part_ids: Array = []
 var _finished: bool = false
 var _settle_time: float = 0.0
 var _punch_hits: int = 0
+var _approve_timer: float = -1.0
+
+const APPROVE_DELAY := 0.6
 
 var _camera: Camera3D
 var _camera_base: Vector3 = Vector3.ZERO
@@ -221,6 +224,7 @@ func _build_goal() -> void:
 	var machine := StaticBody3D.new()
 	machine.name = "PunchClock"
 	machine.position = goal_pos
+	machine.add_to_group("goal_structure")
 	add_child(machine)
 
 	var shape := BoxShape3D.new()
@@ -631,6 +635,7 @@ func _on_deliver() -> void:
 	_finished = false
 	_settle_time = 0.0
 	_punch_hits = 0
+	_approve_timer = -1.0
 	GameManager.begin_simulation()
 	Audio.play("deliver")
 	hud.toast("已交付！双手离开键盘，看物理表演。")
@@ -656,6 +661,7 @@ func _build_contraption() -> void:
 			node.on_delivered()
 		if node is RagdollDummy:
 			dummy = node
+			_detach_dummy_bodies(node)
 		if node is SpringPunchPart:
 			node.punch_landed.connect(_on_punch_landed)
 
@@ -683,6 +689,20 @@ func _build_contraption() -> void:
 	for i in assembly.size():
 		for j in range(i + 1, assembly.size()):
 			(assembly[i] as RigidBody3D).add_collision_exception_with(assembly[j] as RigidBody3D)
+
+
+func _detach_dummy_bodies(dummy_node: RagdollDummy) -> void:
+	# Joint3D binds bodies that are direct children of the joint parent;
+	# reparent dummy parts next to every other part so welds and ragdoll joints bind.
+	var children := dummy_node.get_children()
+	for child in children:
+		if not (child is Node3D):
+			continue
+		var node_3d := child as Node3D
+		var saved := node_3d.global_transform
+		dummy_node.remove_child(node_3d)
+		contraption_root.add_child(node_3d)
+		node_3d.global_transform = saved
 
 
 func _add_weld_bolt(position: Vector3) -> void:
@@ -778,8 +798,14 @@ func _physics_process(delta: float) -> void:
 	hud.update_status(judge, elapsed, hits)
 
 	if judge.all_met():
-		_finish(true)
+		if _approve_timer < 0.0:
+			_approve_timer = APPROVE_DELAY
+		else:
+			_approve_timer -= delta
+			if _approve_timer <= 0.0:
+				_finish(true)
 		return
+	_approve_timer = -1.0
 	if elapsed >= float(level_def.get("fail_after", 8.0)):
 		_finish(false)
 		return
@@ -807,6 +833,7 @@ func _restart_to_build() -> void:
 	judge = null
 	elapsed = 0.0
 	_settle_time = 0.0
+	_approve_timer = -1.0
 	_finished = false
 	_zone_ids.clear()
 	_punch_hits = 0

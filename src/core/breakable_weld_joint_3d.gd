@@ -6,7 +6,8 @@ extends Generic6DOFJoint3D
 
 signal joint_broken(body_a: Node, body_b: Node)
 
-@export var break_velocity_delta: float = 300.0
+@export var break_impulse: float = 260.0
+@export var break_speed: float = 12.0
 @export var break_distance: float = 6.0
 
 var is_broken: bool = false
@@ -25,7 +26,7 @@ func configure(a: RigidBody3D, b: RigidBody3D) -> void:
 	node_a = get_path_to(a)
 	node_b = get_path_to(b)
 	_rest_distance = a.global_position.distance_to(b.global_position)
-	add_to_group("weld_joint")
+	add_to_group("assembly_joint")
 	_lock_all_axes()
 	_prev_vel_a = a.linear_velocity
 	_prev_vel_b = b.linear_velocity
@@ -54,14 +55,20 @@ func _physics_process(_delta: float) -> void:
 	if not is_instance_valid(body_a) or not is_instance_valid(body_b):
 		return
 
-	var dv_a := (body_a.linear_velocity - _prev_vel_a).length()
-	var dv_b := (body_b.linear_velocity - _prev_vel_b).length()
 	var drift := absf(body_a.global_position.distance_to(body_b.global_position) - _rest_distance)
+	var impulse := 0.0
+	var speed := 0.0
+	var hit_goal := false
+	for body in [body_a, body_b]:
+		if body is LockedRigidBody3D:
+			var locked := body as LockedRigidBody3D
+			impulse = maxf(impulse, locked.impact_impulse)
+			speed = maxf(speed, locked.impact_speed)
+			hit_goal = hit_goal or locked.hit_goal_structure
 
-	_prev_vel_a = body_a.linear_velocity
-	_prev_vel_b = body_b.linear_velocity
-
-	if maxf(dv_a, dv_b) > break_velocity_delta or drift > break_distance:
+	var goal_crash := hit_goal and speed > 3.0
+	var catastrophic := impulse > break_impulse and speed > break_speed
+	if goal_crash or catastrophic or drift > break_distance:
 		snap_joint()
 
 

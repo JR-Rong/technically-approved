@@ -37,15 +37,16 @@ static func connected_bodies(from: Node, start: RigidBody3D) -> Array[RigidBody3
 	var frontier: Array[RigidBody3D] = [start]
 	while not frontier.is_empty():
 		var current: RigidBody3D = frontier.pop_back()
-		for node in from.get_tree().get_nodes_in_group("weld_joint"):
-			var joint := node as BreakableWeldJoint3D
-			if joint == null or joint.is_broken:
+		for node in from.get_tree().get_nodes_in_group("assembly_joint"):
+			if bool(node.get("is_broken")):
 				continue
+			var joint_a: RigidBody3D = node.get("body_a")
+			var joint_b: RigidBody3D = node.get("body_b")
 			var other: RigidBody3D = null
-			if joint.body_a == current:
-				other = joint.body_b
-			elif joint.body_b == current:
-				other = joint.body_a
+			if joint_a == current:
+				other = joint_b
+			elif joint_b == current:
+				other = joint_a
 			if other != null and not result.has(other):
 				result.append(other)
 				frontier.append(other)

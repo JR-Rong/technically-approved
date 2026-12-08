@@ -30,6 +30,9 @@ func _ready() -> void:
 		level.debug_deliver()
 		await get_tree().create_timer(0.9).timeout
 		await _snap(OUT_DIR + "/level_%d_sim.png" % index)
+		if index == 0:
+			await get_tree().create_timer(1.5).timeout
+			await _snap(OUT_DIR + "/level_0_crash.png")
 		level.queue_free()
 		GameManager.reset_run()
 		await get_tree().process_frame

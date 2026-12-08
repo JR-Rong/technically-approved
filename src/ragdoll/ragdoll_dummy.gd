@@ -1,13 +1,14 @@
 class_name RagdollDummy
-extends LockedRigidBody3D
-## The 2.5D test dummy, currently a single compound rigid body so it can never
-## spontaneously disassemble mid-flight. Limb meshes are welded to the body;
-## detachable-limb comedy returns once impact-energy-aware joints are in place.
+extends Node3D
+## 2.5D test dummy with breakable limb joints.
+## Limbs only fly off on a real, hard contact (measured by contact impulse),
+## so the dummy survives the launch and disassembles exactly at the crash.
 
 signal limb_detached(limb_name: StringName)
 signal core_collided(body: Node, impact_speed: float)
 
 var bodies: Dictionary = {}
+var joints: Array[RagdollJoint3D] = []
 var intact: bool = true
 var require_intact: bool = false
 
@@ -18,144 +19,173 @@ const HAIR := Color(0.16, 0.12, 0.1)
 
 
 func setup(_params: Dictionary = {}) -> void:
-	mass = 62.0
-	part_tag = &"dummy_core"
-	continuous_cd = true
-	linear_damp = 0.08
-	angular_damp = 0.5
-	add_to_group("test_dummy")
-	add_to_group("dummy_core")
 	_build()
 
 
 func _build() -> void:
-	_add_torso()
-	_add_head()
-	_add_limb(&"arm_left", Vector3(-0.5, 0.48, 0.0), 0.1, 0.8, SKIN)
-	_add_limb(&"arm_right", Vector3(0.5, 0.48, 0.0), 0.1, 0.8, SKIN)
-	_add_limb(&"leg_left", Vector3(-0.2, -0.58, 0.0), 0.12, 0.92, PANTS)
-	_add_limb(&"leg_right", Vector3(0.2, -0.58, 0.0), 0.12, 0.92, PANTS)
-	body_entered.connect(_on_body_entered_core)
+	var torso := _make_body(&"torso", Vector3(0.0, 0.3, 0.0), 26.0, true)
+	_add_capsule_visual(torso, 0.32, 1.0, SHIRT)
+	_add_box_collider(torso, Vector3(0.62, 0.92, 0.46))
+	_add_tie(torso)
+
+	var head := _make_body(&"head", Vector3(0.0, 1.02, 0.0), 6.0, true)
+	_add_sphere_visual(head, 0.25, SKIN)
+	_add_face(head)
+	_add_hair(head)
+	_add_sphere_collider(head, 0.25)
+
+	var arm_left := _make_body(&"arm_left", Vector3(-0.5, 0.48, 0.0), 4.0, false)
+	_add_capsule_visual(arm_left, 0.1, 0.8, SKIN)
+	_add_capsule_collider(arm_left, 0.1, 0.8)
+
+	var arm_right := _make_body(&"arm_right", Vector3(0.5, 0.48, 0.0), 4.0, false)
+	_add_capsule_visual(arm_right, 0.1, 0.8, SKIN)
+	_add_capsule_collider(arm_right, 0.1, 0.8)
+
+	var leg_left := _make_body(&"leg_left", Vector3(-0.2, -0.58, 0.0), 8.0, false)
+	_add_capsule_visual(leg_left, 0.12, 0.92, PANTS)
+	_add_capsule_collider(leg_left, 0.12, 0.92)
+
+	var leg_right := _make_body(&"leg_right", Vector3(0.2, -0.58, 0.0), 8.0, false)
+	_add_capsule_visual(leg_right, 0.12, 0.92, PANTS)
+	_add_capsule_collider(leg_right, 0.12, 0.92)
+
+	torso.part_collided.connect(func(other: Node, speed: float) -> void: core_collided.emit(other, speed))
+
+	_add_joint(&"head", torso, head, 230.0)
+	_add_joint(&"arm_left", torso, arm_left, 95.0)
+	_add_joint(&"arm_right", torso, arm_right, 95.0)
+	_add_joint(&"leg_left", torso, leg_left, 150.0)
+	_add_joint(&"leg_right", torso, leg_right, 150.0)
 
 
-func _ready() -> void:
-	super()
-	body_shape_entered.connect(_on_shape_entered_core)
+func _make_body(body_name: StringName, pos: Vector3, body_mass: float, core: bool) -> LockedRigidBody3D:
+	var body := LockedRigidBody3D.new()
+	body.name = String(body_name)
+	body.position = pos
+	body.mass = body_mass
+	body.part_tag = &"dummy_core" if core else &"dummy_limb"
+	body.linear_damp = 0.1
+	body.angular_damp = 0.55
+	body.continuous_cd = core
+	body.add_to_group("test_dummy")
+	if core:
+		body.add_to_group("dummy_core")
+	add_child(body)
+	bodies[body_name] = body
+	return body
 
 
-func _on_shape_entered_core(_body_rid: RID, body: Node, _body_shape: int, _local_shape: int) -> void:
-	# Count per-collision-shape contacts: a tumbling dummy accumulates "受击" fast.
-	hit_count += 1
-	core_collided.emit(body, linear_velocity.length())
-
-
-func _add_torso() -> void:
+func _add_capsule_visual(body: Node3D, radius: float, height: float, color: Color) -> void:
 	var mesh := CapsuleMesh.new()
-	mesh.radius = 0.32
-	mesh.height = 1.0
+	mesh.radius = radius
+	mesh.height = maxf(height, radius * 2.0)
 	mesh.radial_segments = 14
+	mesh.rings = 4
 	var instance := MeshInstance3D.new()
 	instance.mesh = mesh
-	instance.position = Vector3(0.0, 0.3, 0.0)
-	instance.material_override = PartBase.make_material(SHIRT)
-	add_child(instance)
-
-	var shape := BoxShape3D.new()
-	shape.size = Vector3(0.62, 0.92, 0.46)
-	var collider := CollisionShape3D.new()
-	collider.shape = shape
-	collider.position = Vector3(0.0, 0.3, 0.0)
-	add_child(collider)
-
-	var tie := MeshInstance3D.new()
-	var tie_mesh := BoxMesh.new()
-	tie_mesh.size = Vector3(0.09, 0.5, 0.03)
-	tie.mesh = tie_mesh
-	tie.position = Vector3(0.0, 0.48, 0.24)
-	tie.material_override = PartBase.make_material(Color(0.75, 0.13, 0.16))
-	add_child(tie)
-
-	var belt := MeshInstance3D.new()
-	var belt_mesh := BoxMesh.new()
-	belt_mesh.size = Vector3(0.63, 0.1, 0.47)
-	belt.mesh = belt_mesh
-	belt.position = Vector3(0.0, 0.02, 0.0)
-	belt.material_override = PartBase.make_material(PANTS.darkened(0.2))
-	add_child(belt)
+	instance.material_override = PartBase.make_material(color)
+	body.add_child(instance)
 
 
-func _add_head() -> void:
-	var head := MeshInstance3D.new()
-	var head_mesh := SphereMesh.new()
-	head_mesh.radius = 0.25
-	head_mesh.height = 0.5
-	head_mesh.radial_segments = 18
-	head_mesh.rings = 10
-	head.mesh = head_mesh
-	head.position = Vector3(0.0, 1.02, 0.0)
-	head.material_override = PartBase.make_material(SKIN)
-	add_child(head)
+func _add_sphere_visual(body: Node3D, radius: float, color: Color) -> void:
+	var mesh := SphereMesh.new()
+	mesh.radius = radius
+	mesh.height = radius * 2.0
+	mesh.radial_segments = 18
+	mesh.rings = 10
+	var instance := MeshInstance3D.new()
+	instance.mesh = mesh
+	instance.material_override = PartBase.make_material(color)
+	body.add_child(instance)
 
-	var head_shape := SphereShape3D.new()
-	head_shape.radius = 0.25
-	var head_collider := CollisionShape3D.new()
-	head_collider.shape = head_shape
-	head_collider.position = Vector3(0.0, 1.02, 0.0)
-	add_child(head_collider)
 
+func _add_face(head: Node3D) -> void:
 	for side in [-1.0, 1.0]:
 		var eye := MeshInstance3D.new()
 		var eye_mesh := SphereMesh.new()
 		eye_mesh.radius = 0.038
 		eye_mesh.height = 0.076
 		eye.mesh = eye_mesh
-		eye.position = Vector3(0.085 * side, 1.065, 0.228)
+		eye.position = Vector3(0.085 * side, 0.045, 0.228)
 		eye.material_override = PartBase.make_material(Color(0.09, 0.09, 0.1))
-		add_child(eye)
+		head.add_child(eye)
 
 	var mouth := MeshInstance3D.new()
 	var mouth_mesh := BoxMesh.new()
 	mouth_mesh.size = Vector3(0.1, 0.025, 0.02)
 	mouth.mesh = mouth_mesh
-	mouth.position = Vector3(0.0, 0.945, 0.24)
+	mouth.position = Vector3(0.0, -0.075, 0.24)
 	mouth.material_override = PartBase.make_material(Color(0.35, 0.1, 0.1))
-	add_child(mouth)
+	head.add_child(mouth)
 
+	for side in [-1.0, 1.0]:
+		var brow := MeshInstance3D.new()
+		var brow_mesh := BoxMesh.new()
+		brow_mesh.size = Vector3(0.09, 0.02, 0.02)
+		brow.mesh = brow_mesh
+		brow.position = Vector3(0.085 * side, 0.115, 0.228)
+		brow.rotation.z = -0.18 * side
+		brow.material_override = PartBase.make_material(HAIR)
+		head.add_child(brow)
+
+
+func _add_hair(head: Node3D) -> void:
 	var hair := MeshInstance3D.new()
 	var hair_mesh := SphereMesh.new()
 	hair_mesh.radius = 0.255
 	hair_mesh.height = 0.51
 	hair.mesh = hair_mesh
-	hair.position = Vector3(0.0, 1.09, -0.02)
+	hair.position = Vector3(0.0, 0.07, -0.02)
 	hair.scale = Vector3(1.02, 0.55, 1.02)
 	hair.material_override = PartBase.make_material(HAIR)
-	add_child(hair)
+	head.add_child(hair)
 
 
-func _add_limb(limb_name: StringName, limb_position: Vector3, radius: float, height: float, color: Color) -> void:
-	var mesh := CapsuleMesh.new()
-	mesh.radius = radius
-	mesh.height = maxf(height, radius * 2.0)
-	mesh.radial_segments = 12
-	mesh.rings = 4
-	var instance := MeshInstance3D.new()
-	instance.mesh = mesh
-	instance.position = limb_position
-	instance.material_override = PartBase.make_material(color)
-	add_child(instance)
+func _add_tie(torso: Node3D) -> void:
+	var tie := MeshInstance3D.new()
+	var tie_mesh := BoxMesh.new()
+	tie_mesh.size = Vector3(0.09, 0.5, 0.03)
+	tie.mesh = tie_mesh
+	tie.position = Vector3(0.0, 0.18, 0.24)
+	tie.material_override = PartBase.make_material(Color(0.75, 0.13, 0.16))
+	torso.add_child(tie)
 
+
+func _add_box_collider(body: Node3D, size: Vector3) -> void:
+	var shape := BoxShape3D.new()
+	shape.size = size
+	var collider := CollisionShape3D.new()
+	collider.shape = shape
+	body.add_child(collider)
+
+
+func _add_sphere_collider(body: Node3D, radius: float) -> void:
+	var shape := SphereShape3D.new()
+	shape.radius = radius
+	var collider := CollisionShape3D.new()
+	collider.shape = shape
+	body.add_child(collider)
+
+
+func _add_capsule_collider(body: Node3D, radius: float, height: float) -> void:
 	var shape := CapsuleShape3D.new()
 	shape.radius = radius
 	shape.height = maxf(height, radius * 2.0)
 	var collider := CollisionShape3D.new()
 	collider.shape = shape
-	collider.position = limb_position
-	add_child(collider)
-	bodies[limb_name] = self
+	body.add_child(collider)
 
 
-func _on_body_entered_core(other: Node) -> void:
-	core_collided.emit(other, linear_velocity.length())
+func _add_joint(joint_name: StringName, parent_body: RigidBody3D, child_body: RigidBody3D, break_impulse: float) -> void:
+	var joint := RagdollJoint3D.new()
+	joint.name = String(joint_name) + "_joint"
+	joint.break_impulse = break_impulse
+	add_child(joint)
+	joint.configure(parent_body, child_body, joint_name)
+	joint.position = (parent_body.position + child_body.position) * 0.5
+	joint.limb_detached.connect(_on_limb_detached)
+	joints.append(joint)
 
 
 func _on_limb_detached(limb_name: StringName) -> void:
@@ -164,16 +194,24 @@ func _on_limb_detached(limb_name: StringName) -> void:
 
 
 func get_core_bodies() -> Array[LockedRigidBody3D]:
-	return [self]
+	var list: Array[LockedRigidBody3D] = []
+	for key in [&"head", &"torso"]:
+		if bodies.has(key) and is_instance_valid(bodies[key]):
+			list.append(bodies[key])
+	return list
 
 
 func get_torso() -> LockedRigidBody3D:
-	return self
+	return bodies.get(&"torso", null)
 
 
 func get_weld_body() -> RigidBody3D:
-	return self
+	return get_torso()
 
 
 func get_all_bodies() -> Array[LockedRigidBody3D]:
-	return [self]
+	var list: Array[LockedRigidBody3D] = []
+	for body in bodies.values():
+		if is_instance_valid(body):
+			list.append(body)
+	return list

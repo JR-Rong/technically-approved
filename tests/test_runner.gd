@@ -272,6 +272,8 @@ func _test_reference_solutions() -> void:
 						hit_total += body.hit_count
 				print("    t=%.2f torso=%s hits=%d" % [float(frames) / 60.0, torso_pos, hit_total])
 
+		if level_index == 0 and level.get_dummy() != null:
+			check(not level.get_dummy().intact, "reference: dummy breaks apart at the clock tower")
 		var result: Dictionary = GameManager.last_result
 		var elapsed := float(result.get("elapsed", -1.0))
 		print("[level %d] frames=%d finished=%s passed=%s elapsed=%.2f" % [
