@@ -7,74 +7,114 @@
 
 ---
 
-## 🛠 Tech Stack & Architecture
-- **Engine**: Godot 4.3+ / 4.4+ (Forward Plus, MIT License)
-- **Physics Backend**: 3D Locked-Axis (2.5D) powered by **Jolt Physics / Godot-Jolt**
-  - All moving parts inherit `LockedRigidBody3D` (`RigidBody3D` locking `Linear Z` and `Angular X/Y`)
-  - Adjacent parts connect via `BreakableWeldJoint3D` (`Generic6DOFJoint3D` snapping when impact impulse / relative velocity exceeds threshold)
-- **Camera**: Low-FOV Perspective (`30°` FOV, slight top-down angle to showcase Low-Poly 3D thickness while keeping 2D planar controls)
-- **Workbench & Blueprint**: `7×5` grid (`1m × 1m` per cell), neighbor auto-weld, lightweight `< 1KB` JSON blueprint serialization
-- **Cross-Project Asset Reuse**: Low-Poly `.glb` models, sound effects, and physics presets shared bidirectionally with *《祖宗别抖！》*
+## ✅ 当前状态：MVP 可玩垂直切片（工单 GD-00041）
+
+从白模脚手架推进到**可完整通关的垂直切片**：
+
+- **7×5 建造工作台**：零件面板、点击放置、`R` 旋转、右键删除、`L` 切换木板/西瓜、清空、交付。
+- **7 大首发零件**：木箱/木板（1×1 / 2×1）、自由轮、独立电机、0~3s 延时窜天猴、弹簧拳套（可连击）、尖叫鸡/西瓜、2×3 Ragdoll 测试假人（断肢仍可过关）。
+- **交付即看戏**：网格数据一键实例化为刚体，邻格自动生成 `Generic6DOFJoint3D` 硬焊接，冲量超标自动解体。
+- **5 大原子判定器**：`ZoneTrigger` / `PeakValueCheck` / `HitCounter` / `PartCheck` / `TimeWindow` 全部接入裁判与结算。
+- **验收单结算**：血红【勉强合规】公章、逐条打勾、甲方讽刺评语、尾款金额、重试/下一关/返回菜单。
+- **2 个黄金关卡**：《早八生死时速》《纯手工深层 SPA》，均带一条可通关的恶意解法参考。
+- **蓝图 JSON 存档/读档**（<1KB），支持 `user://` 本地存档。
+- **Headless 自动化验收**：74 项断言（数据层 + 判定器 + 场景实例化 + 物理通关）全绿。
+
+> 垂直切片细节、目录职责与测试方式见 [docs/02_mvp_vertical_slice.md](docs/02_mvp_vertical_slice.md)。
 
 ---
 
-## 📚 Design Documentation (`docs/`)
-完整策划与技术决策文档已归档在 `docs/` 目录（可直接作为 Cursor / Claude Code / Gemini CLI 的本地上下文参考）：
-- [`docs/README.md`](docs/README.md) — 文档索引与 AI 辅助开发上下文指引
-- [`docs/01_mvp_master_plan.md`](docs/01_mvp_master_plan.md) — **【最高优先级】MVP 全案决策汇总与 4 周研发执行计划**
-- [`docs/00_project_pitch.md`](docs/00_project_pitch.md) — 立项策划初稿（核心玩法循环、单人减负策略、长线创意工坊规划）
-- [`docs/topics/`](docs/topics/) — MVP 五大核心议题（01~05）前期方案对比与拍板归档：
-  - `topic_01_tech_stack_and_2_5d_physics.md`（引擎选型与 2.5D 物理锁轴方案）
-  - `topic_02_grid_and_breakable_joints.md`（7×5 网格拼接与连接断裂规则）
-  - `topic_03_starter_parts_and_matrix.md`（7 大极简首发零件库与蓝图体系）
-  - `topic_04_malicious_compliance_judge.md`（5 大原子级恶意合规裁判系统）
-  - `topic_05_golden_test_levels.md`（黄金测试关卡白模设计）
+## 🎮 操作
+
+| 输入 | 行为 |
+| --- | --- |
+| `1` ~ `7` | 选择零件 |
+| 鼠标左键 | 在网格上放置 |
+| 鼠标右键 | 删除悬停格零件 |
+| `R` | 旋转 90° |
+| `L` | 木箱 ↔ 木板 / 尖叫鸡 ↔ 西瓜 |
+| `Space` | 交付，进入自动物理演出 |
+| `C` | 清空工作台 |
+| `H` | 隐藏/显示 HUD（方便观察高排格子） |
+| `Esc` | 返回主菜单 |
+
+---
+
+## 🛠 Tech Stack & Architecture
+
+- **Engine**: Godot 4.4.1（Forward+，MIT License，内置 Jolt Physics）
+- **Physics**: 3D 锁轴 2.5D —— 所有运动件继承 `LockedRigidBody3D`（锁定 `Linear Z` / `Angular X/Y`），邻格用 `BreakableWeldJoint3D` 硬焊并在冲击超标时断裂。
+- **Camera**: 低 FOV（30°）小角度俯视透视相机，保留 2D 平面操作同时展示 Low-Poly 体块。
+- **Workbench**: 7×5 网格（1m 单格，支持 2×1 / 2×3 多格占用）+ 邻格自动焊接图。
+- **Part pipeline**: 纯代码构建（无导入美术依赖），`PartRegistry`（数据）→ `PartFactory`（实体）→ `PartBase` 子类（行为）。
+- **Judge**: `ConditionChecker`（原子规则，纯逻辑可单测）→ `ComplianceJudge`（聚合）→ 关卡结算。
+- **Blueprint**: `{"v":1,"lvl":"...","parts":[...]}`，<1KB JSON，带版本与字段校验。
 
 ---
 
 ## 🚀 Quick Start
-1. **Initialize Git & Git LFS** (recommended before adding `.glb` / `.wav` assets):
-   ```bash
-   git init
-   git lfs install
-   ```
-2. **Open in Godot 4.3+**:
-   - Import `project.godot` and press **F5** to run the `test_bay.tscn` whitebox scene (press `SPACE` to test 2.5D locked-axis impulse).
-3. **Activate Jolt Physics**:
-   - **Godot 4.4+**: Go to `Project -> Project Settings -> General -> Physics -> 3D` (enable *Advanced Settings*) and set `Physics Engine` to `Jolt Physics`.
-   - **Godot 4.3**: Open `AssetLib`, search and install **Godot Jolt**, restart the editor, and switch `Physics -> 3D -> Physics Engine` to `Jolt Physics`.
+
+1. 用 Godot **4.4.1** 打开 `project.godot`（Jolt 已通过 `physics/3d/physics_engine` 启用）。
+2. 主菜单选关，或按 F5 运行。
+3. Headless 验收（无需显卡）：
+
+```
+GODOT=/path/to/Godot.app/Contents/MacOS/Godot
+"$GODOT" --headless --path . --fixed-fps 60 res://tests/test_runner.tscn
+```
+
+期望输出末行：`ALL TESTS PASSED`，退出码 `0`。
+
+4. 截图自检（需要图形环境，输出到 `/tmp/technically-approved-shots`）：
+
+```
+"$GODOT" --path . --resolution 1600x900 res://tools/capture_screenshots.tscn
+```
 
 ---
 
-## 🎯 MVP 4-Week Sprint Checklist
-- [ ] **Week 1: 技术底座与布娃娃物理**
-  - [x] 初始化 Godot 4 工程骨架与 2.5D 锁轴刚体基类 (`LockedRigidBody3D`)
-  - [x] 搭建白模测试棚 (`test_bay.tscn`) 与低 FOV (`30°`) 透视相机
-  - [ ] 完成 3D Ragdoll 测试假人组装与可断裂关节参数调优
-- [ ] **Week 2: 7×5 工作台与蓝图数据层**
-  - [ ] 7×5 网格放置/拖拽/删除 UI 交互
-  - [ ] 邻格自动吸附焊接逻辑与装配树生成
-  - [ ] JSON 蓝图序列化/反序列化读写接入 UI
-- [ ] **Week 3: 7 大首发零件与物理断裂**
-  - [ ] 实装 7 大零件：木箱/木板、自由轮、独立电机、延时窜天猴 (0~3s)、弹簧拳套、尖叫鸡/西瓜、测试假人
-  - [ ] “交付看戏”模式切换：工作台网格数据一键实例化为带断裂阈值的物理刚体
-- [ ] **Week 4: 恶意合规裁判系统与黄金双关**
-  - [ ] 5 大原子判定器联调：`ZoneTrigger` / `PeakValueCheck` / `HitCounter` / `PartCheck` / `TimeWindow`
-  - [ ] 血红【勉强合规】盖章验收单结算 UI
-  - [ ] 跑通关卡 1《早八生死时速》与关卡 2《纯手工深层 SPA》
+## 📚 Design Documentation (`docs/`)
+
+- [docs/README.md](docs/README.md) — 文档索引
+- [docs/01_mvp_master_plan.md](docs/01_mvp_master_plan.md) — **【最高优先级】MVP 全案决策与 4 周研发执行计划**
+- [docs/00_project_pitch.md](docs/00_project_pitch.md) — 立项策划初稿
+- [docs/02_mvp_vertical_slice.md](docs/02_mvp_vertical_slice.md) — **垂直切片实现说明、操作、测试与已知限制**
+- [docs/topics/](docs/topics/) — 五大核心议题（01~05）方案对比与拍板归档
+
+---
 
 ## 📂 Directory Structure
+
 ```text
 res://
-├── addons/             # Godot-Jolt 及第三方扩展插件
-├── assets/             # Low-Poly 模型(.glb)、音效(.wav/.ogg)、材质
-├── docs/               # 立项策划案、MVP 全案技术决策与五大专题文档
+├── addons/             # 第三方扩展（预留）
+├── assets/             # 模型/音效/材质（当前全部程序化生成）
+├── docs/               # 立项策划、MVP 决策、垂直切片说明与专题文档
 ├── src/
-│   ├── core/           # 全局状态机、2.5D 锁轴刚体基类、可断裂焊接关节、JSON 蓝图读写
-│   ├── workbench/      # 7x5 网格吸附与建造数据层
-│   ├── parts/          # 7 大首发零件数据定义与实体脚本
-│   ├── ragdoll/        # 测试假人(Ragdoll)肢体管理与断肢逻辑
-│   ├── judge/          # 5 大原子级验收判定器与结算裁判管理器
-│   └── levels/         # 测试棚白模主场景与关卡配置
+│   ├── core/           # 游戏状态机、2.5D 锁轴刚体、可断裂焊接、蓝图序列化
+│   ├── workbench/      # 7×5 网格数据层与建造可视化
+│   ├── parts/          # 零件注册表、工厂与 7 大零件行为
+│   ├── ragdoll/        # 测试假人布娃娃与可断肢关节
+│   ├── judge/          # 5 大原子判定器与裁判聚合
+│   ├── levels/         # 关卡数据、白模场景与通关流程控制
+│   └── ui/             # HUD、验收单、主菜单、统一主题
+├── tests/              # Headless 验收套件（74 项断言）
+├── tools/              # 截图自检脚本
 └── project.godot
 ```
+
+---
+
+## 🗺 Next Steps（后续排期）
+
+- [ ] 接入 Low-Poly `.glb` 模型与音效（尖叫鸡/西瓜碎裂、印章音效）
+- [ ] 零件拖拽放置与网格预览高亮升级（当前点击落格）
+- [ ] 蓝图剪贴板分享 + Top 3 展台
+- [ ] 第 3~5 关与更多恶意解法调优
+- [ ] 导出 macOS/Windows 试玩包与实机录制
+
+---
+
+## License
+
+MIT（引擎与当前全部程序化代码）。

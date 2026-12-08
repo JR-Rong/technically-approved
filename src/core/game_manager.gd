@@ -1,42 +1,58 @@
+class_name GameState
 extends Node
-## Global state machine managing Build -> Simulate (Watch) -> Verdict loop.
+## Autoload singleton: session state, phase machine, level routing.
 
-enum Phase {
-	WORKBENCH_BUILD,
-	SIMULATING,
-	VERDICT
-}
+signal phase_changed(phase: int)
+signal run_started()
+signal run_finished(result: Dictionary)
 
-signal phase_changed(new_phase: Phase)
-signal simulation_tick(elapsed_time: float)
+enum Phase { BUILD, SIMULATE, VERDICT }
 
-var current_phase: Phase = Phase.WORKBENCH_BUILD
+const LEVEL_SCENE := "res://src/levels/level.tscn"
+const MENU_SCENE := "res://src/ui/main_menu.tscn"
+
+var phase: int = Phase.BUILD
 var elapsed_sim_time: float = 0.0
+var current_level_index: int = 0
+var last_result: Dictionary = {}
 
 
-func _process(delta: float) -> void:
-	if current_phase == Phase.SIMULATING:
-		elapsed_sim_time += delta
-		simulation_tick.emit(elapsed_sim_time)
-
-
-func start_simulation() -> void:
-	elapsed_sim_time = 0.0
-	_set_phase(Phase.SIMULATING)
-
-
-func stop_and_return_to_build() -> void:
-	elapsed_sim_time = 0.0
-	_set_phase(Phase.WORKBENCH_BUILD)
-
-
-func trigger_verdict() -> void:
-	if current_phase == Phase.SIMULATING:
-		_set_phase(Phase.VERDICT)
-
-
-func _set_phase(next_phase: Phase) -> void:
-	if current_phase == next_phase:
+func set_phase(next_phase: int) -> void:
+	if phase == next_phase:
 		return
-	current_phase = next_phase
-	phase_changed.emit(current_phase)
+	phase = next_phase
+	phase_changed.emit(phase)
+
+
+func begin_simulation() -> void:
+	elapsed_sim_time = 0.0
+	last_result = {}
+	set_phase(Phase.SIMULATE)
+	run_started.emit()
+
+
+func finish_run(result: Dictionary) -> void:
+	last_result = result
+	set_phase(Phase.VERDICT)
+	run_finished.emit(result)
+
+
+func reset_run() -> void:
+	elapsed_sim_time = 0.0
+	last_result = {}
+	set_phase(Phase.BUILD)
+
+
+func start_level(index: int) -> void:
+	current_level_index = maxi(0, index)
+	reset_run()
+	get_tree().change_scene_to_file(LEVEL_SCENE)
+
+
+func next_level() -> void:
+	start_level(current_level_index + 1)
+
+
+func back_to_menu() -> void:
+	reset_run()
+	get_tree().change_scene_to_file(MENU_SCENE)

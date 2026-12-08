@@ -1,73 +1,92 @@
 class_name ConditionChecker
-extends Node
-## Atomic literal compliance condition evaluator.
-## Supports the 5 MVP rule types: ZoneTrigger, PeakValueCheck, HitCounter, PartCheck, TimeWindow.
+extends RefCounted
+## One atomic literal-compliance rule: ZoneTrigger / PeakValueCheck / HitCounter /
+## PartCheck / TimeWindow. Pure logic so it can be unit-tested headlessly.
 
-enum RuleType {
-	ZONE_TRIGGER,
-	PEAK_VALUE_CHECK,
-	HIT_COUNTER,
-	PART_CHECK,
-	TIME_WINDOW
-}
+enum RuleType { ZONE_TRIGGER, PEAK_VALUE, HIT_COUNTER, PART_CHECK, TIME_WINDOW }
 
-@export var rule_type: RuleType = RuleType.ZONE_TRIGGER
-@export var requirement_label: String = "9:00 前打卡签到 (<= 3.0s)"
-@export var target_tag: StringName = &"dummy_core"
-@export var threshold_value: float = 1.0
-@export var time_limit_sec: float = 3.0
-@export var forbidden_part_ids: Array[StringName] = []
+var rule_type: int = RuleType.ZONE_TRIGGER
+var label: String = ""
+var threshold: float = 0.0
+var stay_required: float = 0.0
+var time_limit: float = 0.0
+var forbidden_parts: Array = []
 
-var is_satisfied: bool = false
-var _zone_stay_timer: float = 0.0
-var _target_in_zone: bool = false
+var satisfied: bool = false
+var expired: bool = false
+
+var _inside: bool = false
+var _zone_time: float = 0.0
 
 
-func reset_check() -> void:
-	is_satisfied = false
-	_zone_stay_timer = 0.0
-	_target_in_zone = false
+static func from_def(cond: Dictionary) -> ConditionChecker:
+	var checker := ConditionChecker.new()
+	checker.label = String(cond.get("label", ""))
+	checker.threshold = float(cond.get("value", cond.get("count", 0.0)))
+	checker.stay_required = float(cond.get("stay", 0.0))
+	checker.time_limit = float(cond.get("limit", 0.0))
+	checker.forbidden_parts = cond.get("forbidden", [])
+
+	match String(cond.get("type", "zone_trigger")):
+		"zone_trigger":
+			checker.rule_type = RuleType.ZONE_TRIGGER
+		"peak_value":
+			checker.rule_type = RuleType.PEAK_VALUE
+		"hit_counter":
+			checker.rule_type = RuleType.HIT_COUNTER
+		"part_check":
+			checker.rule_type = RuleType.PART_CHECK
+		"time_window":
+			checker.rule_type = RuleType.TIME_WINDOW
+		_:
+			checker.rule_type = RuleType.ZONE_TRIGGER
+	return checker
 
 
-func evaluate_part_list(used_part_ids: Array[StringName]) -> bool:
-	if rule_type != RuleType.PART_CHECK:
-		return is_satisfied
-	for forbidden in forbidden_part_ids:
-		if used_part_ids.has(forbidden):
-			is_satisfied = false
-			return false
-	is_satisfied = true
-	return true
+func reset() -> void:
+	satisfied = false
+	expired = false
+	_inside = false
+	_zone_time = 0.0
 
 
-func evaluate_body_metrics(body: LockedRigidBody3D, elapsed_time: float) -> bool:
-	if elapsed_time > time_limit_sec and time_limit_sec > 0.0:
-		return is_satisfied
+func update(delta: float, elapsed: float, metrics: Dictionary) -> void:
+	if rule_type == RuleType.PART_CHECK:
+		return
+
+	if time_limit > 0.0 and elapsed > time_limit:
+		expired = true
 
 	match rule_type:
-		RuleType.PEAK_VALUE_CHECK:
-			if body.peak_linear_speed >= threshold_value:
-				is_satisfied = true
-		RuleType.HIT_COUNTER:
-			if float(body.hit_count) >= threshold_value:
-				is_satisfied = true
 		RuleType.TIME_WINDOW:
-			is_satisfied = elapsed_time <= time_limit_sec
+			satisfied = time_limit <= 0.0 or elapsed <= time_limit
+		RuleType.ZONE_TRIGGER:
+			var inside := bool(metrics.get("zone_inside", false))
+			if inside:
+				_zone_time += delta
+			else:
+				_zone_time = 0.0
+			if stay_required <= 0.0:
+				satisfied = inside and not expired
+			else:
+				satisfied = _zone_time >= stay_required and not expired
+		RuleType.HIT_COUNTER:
+			satisfied = float(metrics.get("hits", 0)) >= threshold and not expired
+		RuleType.PEAK_VALUE:
+			satisfied = float(metrics.get("peak_speed", 0.0)) >= threshold and not expired
 
-	return is_satisfied
+
+func evaluate_parts(used_part_ids: Array) -> bool:
+	if rule_type != RuleType.PART_CHECK:
+		return satisfied
+	satisfied = true
+	for part_id in used_part_ids:
+		for forbidden in forbidden_parts:
+			if String(part_id) == String(forbidden) or StringName(part_id) == StringName(forbidden):
+				satisfied = false
+				return false
+	return satisfied
 
 
-func notify_zone_state(in_zone: bool, delta: float, elapsed_time: float) -> bool:
-	if rule_type != RuleType.ZONE_TRIGGER:
-		return is_satisfied
-	if time_limit_sec > 0.0 and elapsed_time > time_limit_sec:
-		return is_satisfied
-
-	_target_in_zone = in_zone
-	if _target_in_zone:
-		_zone_stay_timer += delta
-		if _zone_stay_timer >= threshold_value:
-			is_satisfied = true
-	else:
-		_zone_stay_timer = 0.0
-	return is_satisfied
+func status_text() -> String:
+	return ("[OK] " if satisfied else "[  ] ") + label

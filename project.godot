@@ -11,9 +11,9 @@ config_version=5
 [application]
 
 config/name="Technically Approved: The Client Is Always Right"
-config/description="A 2.5D malicious compliance physics contraption sandbox."
-run/main_scene="res://src/levels/test_bay.tscn"
-config/features=PackedStringArray("4.3", "Forward Plus")
+config/description="A 2.5D malicious compliance physics contraption sandbox. 甲方说这很合理。"
+run/main_scene="res://src/ui/main_menu.tscn"
+config/features=PackedStringArray("4.4", "Forward Plus")
 
 [autoload]
 
@@ -21,12 +21,15 @@ GameManager="*res://src/core/game_manager.gd"
 
 [display]
 
-window/size/viewport_width=1920
-window/size/viewport_height=1080
+window/size/viewport_width=1600
+window/size/viewport_height=900
 window/stretch/mode="canvas_items"
 
 [physics]
 
 3d/default_gravity=9.8
-; Uncomment or switch in Project Settings -> Physics -> 3D after installing Godot-Jolt (or natively in Godot 4.4+):
-; 3d/physics_engine="Jolt Physics"
+3d/physics_engine="Jolt Physics"
+
+[rendering]
+
+environment/defaults/default_clear_color=Color(0.09, 0.1, 0.12, 1)
